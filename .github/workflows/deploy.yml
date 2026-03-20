@@ -39,6 +39,9 @@ jobs:
         env:
           # Sets the Vite base path to /<repo-name>/ so assets resolve correctly
           VITE_BASE: /${{ github.event.repository.name }}/
+          # Azure AD — store these in Settings → Secrets → Actions
+          VITE_AAD_CLIENT_ID: ${{ secrets.VITE_AAD_CLIENT_ID }}
+          VITE_AAD_TENANT_ID: ${{ secrets.VITE_AAD_TENANT_ID }}
 
       - name: Configure Pages
         uses: actions/configure-pages@v4

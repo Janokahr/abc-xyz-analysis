@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import { useMsal } from '@azure/msal-react'
 import { useStore } from '../../store/useStore'
+import { useCurrentUser } from '../AuthGuard'
 import { KPIStrip } from './KPIStrip'
 import { FilterBar } from '../FilterBar'
 import { MatrixView } from '../MatrixView'
@@ -30,6 +32,8 @@ export function AppShell() {
   const toggleTheme = useStore(s => s.toggleTheme)
   const [showImport, setShowImport] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(true)
+  const { instance } = useMsal()
+  const currentUser = useCurrentUser()
 
   const isDark = theme === 'dark'
   const sidebarText = isDark ? '#e2e8f0' : '#0f172a'
@@ -94,6 +98,18 @@ export function AppShell() {
           <span style={{ fontSize: 12, color: 'var(--muted)' }}>
             {TABS.find(t => t.id === activeTab)?.label}
           </span>
+          {/* User info + sign out */}
+          <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 10 }}>
+            <span style={{ fontSize: 11, color: 'var(--muted)' }} title={currentUser.email}>
+              👤 {currentUser.name}
+            </span>
+            <button
+              onClick={() => instance.logoutRedirect({ postLogoutRedirectUri: window.location.href })}
+              style={{ fontSize: 11, border: '1px solid var(--border)', borderRadius: 5, padding: '3px 9px', background: 'transparent', color: 'var(--muted)', cursor: 'pointer', fontFamily: 'inherit' }}
+            >
+              Sign out
+            </button>
+          </div>
         </div>
 
         <KPIStrip />
