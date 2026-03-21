@@ -3,7 +3,7 @@ import { useStore } from '../store/useStore'
 import { classifySKUs } from '../lib/classify'
 import type { ClassifiedSKU } from '../lib/types'
 
-function countBy<K extends string>(skus: ClassifiedSKU[], key: keyof ClassifiedSKU): Record<string, number> {
+function countBy(skus: ClassifiedSKU[], key: keyof ClassifiedSKU): Record<string, number> {
   const out: Record<string, number> = {}
   for (const s of skus) {
     const v = String(s[key])
