@@ -55,6 +55,9 @@ export function applyStockCap(
     strategy = 'MTO'
     strategyReason += ' — Stock cap breached → switched to MTO'
   }
+  if (sku.isSeasonal && sku.xyz === 'Z') {
+    strategyReason += ` — Seasonal pattern detected (index ${sku.seasonalityIndex}×): high CoV may reflect seasonality, not true erraticism`
+  }
 
   return {
     ...sku,

@@ -137,6 +137,9 @@ export function ForecastEditor({ skuId, result, forecastWeekLabels, onSave }: Fo
   const [touched, setTouched] = useState(false)
   const [saveMsg, setSaveMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
   const [showHistory, setShowHistory] = useState(versions.length > 0)
+  const [bulkPct, setBulkPct] = useState('')
+  const [bulkComment, setBulkComment] = useState('')
+  const [bulkError, setBulkError] = useState<string | null>(null)
 
   const anyChanged = rows.some(r => r.adjusted !== r.proposed)
   const totalProposed = rows.reduce((s, r) => s + r.proposed, 0)
@@ -205,6 +208,21 @@ export function ForecastEditor({ skuId, result, forecastWeekLabels, onSave }: Fo
 
   const needsComment = (r: WeekAdjustment) => r.adjusted !== r.proposed && !r.comment.trim()
 
+  // ── bulk adjust ─────────────────────────────────────────────────────────
+  function handleBulkApply() {
+    const pct = parseFloat(bulkPct)
+    if (isNaN(pct)) { setBulkError('Enter a valid number.'); return }
+    if (pct < -100) { setBulkError('Cannot reduce by more than 100%.'); return }
+    if (!bulkComment.trim()) { setBulkError('Comment is required.'); return }
+    setBulkError(null)
+    const multiplier = 1 + pct / 100
+    setRows(prev => prev.map(r => ({
+      ...r,
+      adjusted: Math.max(0, Math.round(r.proposed * multiplier)),
+      comment: bulkComment.trim(),
+    })))
+  }
+
   // ── render ──────────────────────────────────────────────────────────────
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -239,6 +257,37 @@ export function ForecastEditor({ skuId, result, forecastWeekLabels, onSave }: Fo
           </span>
         </div>
       )}
+
+      {/* Bulk adjustment bar */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', background: 'var(--surface2)', borderRadius: 7, border: '1px solid var(--border)', flexWrap: 'wrap' }}>
+        <span style={{ fontSize: 10, color: 'var(--muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5, whiteSpace: 'nowrap' }}>
+          Bulk Adjust
+        </span>
+        <input
+          type="number"
+          value={bulkPct}
+          onChange={e => { setBulkPct(e.target.value); setBulkError(null) }}
+          placeholder="% e.g. +10 or -5"
+          style={{
+            width: 110, padding: '4px 7px', borderRadius: 5, fontSize: 11, fontFamily: 'inherit',
+            border: `1px solid ${bulkError ? '#ef4444' : 'var(--border)'}`,
+            background: 'var(--surface)', color: 'var(--text)',
+          }}
+        />
+        <input
+          type="text"
+          value={bulkComment}
+          onChange={e => { setBulkComment(e.target.value); setBulkError(null) }}
+          placeholder="Comment (required)…"
+          style={{
+            flex: 1, minWidth: 120, padding: '4px 7px', borderRadius: 5, fontSize: 11, fontFamily: 'inherit',
+            border: `1px solid ${bulkError ? '#ef4444' : 'var(--border)'}`,
+            background: 'var(--surface)', color: 'var(--text)',
+          }}
+        />
+        <button onClick={handleBulkApply} style={btnStyle('primary')}>Apply to all</button>
+        {bulkError && <span style={{ fontSize: 10, color: '#ef4444', whiteSpace: 'nowrap' }}>{bulkError}</span>}
+      </div>
 
       {/* Editable forecast table */}
       <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 7 }}>

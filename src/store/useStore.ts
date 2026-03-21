@@ -26,7 +26,7 @@ function applyRevenueFilter(rawSKUs: RawSKU[], filterCompany: string[], filterCu
 
 type FilterABC = 'ALL' | 'A' | 'B' | 'C'
 type FilterXYZ = 'ALL' | 'X' | 'Y' | 'Z'
-type ActiveTab = 'matrix' | 'scatter' | 'pareto' | 'table' | 'coverage' | 'demand'
+type ActiveTab = 'matrix' | 'scatter' | 'pareto' | 'table' | 'coverage' | 'demand' | 'retro' | 'alerts' | 'whatif' | 'pnl'
 
 interface Store {
   rawSKUs: RawSKU[]
@@ -45,6 +45,7 @@ interface Store {
   stockPolicy: StockPolicy
   isDemoMode: boolean
   selectedSKU: ClassifiedSKU | null
+  comparedSKUs: ClassifiedSKU[]
   theme: 'light' | 'dark'
 
   // Derived
@@ -66,6 +67,9 @@ interface Store {
   setMaxStockWeeks: (weeks: number) => void
   resetFilters: () => void
   setSelectedSKU: (sku: ClassifiedSKU | null) => void
+  addToComparison: (sku: ClassifiedSKU) => void
+  removeFromComparison: (skuName: string) => void
+  clearComparison: () => void
   toggleTheme: () => void
 }
 
@@ -119,27 +123,28 @@ export const useStore = create<Store>((set, get) => {
     stockPolicy: { maxStockWeeks: 3 },
     isDemoMode: true,
     selectedSKU: null,
+    comparedSKUs: [],
     theme: 'light',
     ...derived(initial, DEFAULT_FILTERS),
 
     loadSKUs: (skus) => {
       const { stockPolicy } = get()
       const classified = classifySKUs(skus, stockPolicy)
-      set({ rawSKUs: skus, wolfAgg: null, periodWeeks: 52, classified, isDemoMode: false, ...DEFAULT_FILTERS, ...derived(classified, DEFAULT_FILTERS) })
+      set({ rawSKUs: skus, wolfAgg: null, periodWeeks: 52, classified, isDemoMode: false, comparedSKUs: [], ...DEFAULT_FILTERS, ...derived(classified, DEFAULT_FILTERS) })
     },
 
     loadWolfData: (agg, periodWeeks) => {
       const { stockPolicy } = get()
       const rawSKUs = toRawSKUs(agg, periodWeeks)
       const classified = classifySKUs(rawSKUs, stockPolicy)
-      set({ rawSKUs, wolfAgg: agg, periodWeeks, classified, isDemoMode: false, ...DEFAULT_FILTERS, ...derived(classified, DEFAULT_FILTERS) })
+      set({ rawSKUs, wolfAgg: agg, periodWeeks, classified, isDemoMode: false, comparedSKUs: [], ...DEFAULT_FILTERS, ...derived(classified, DEFAULT_FILTERS) })
     },
 
     loadDemo: () => {
       const { stockPolicy } = get()
       const skus = generateDemoSKUs(30)
       const classified = classifySKUs(skus, stockPolicy)
-      set({ rawSKUs: skus, wolfAgg: null, periodWeeks: 52, classified, isDemoMode: true, ...DEFAULT_FILTERS, ...derived(classified, DEFAULT_FILTERS) })
+      set({ rawSKUs: skus, wolfAgg: null, periodWeeks: 52, classified, isDemoMode: true, comparedSKUs: [], ...DEFAULT_FILTERS, ...derived(classified, DEFAULT_FILTERS) })
     },
 
     setFilterABC: (filterABC) => {
@@ -201,6 +206,19 @@ export const useStore = create<Store>((set, get) => {
     },
 
     setSelectedSKU: (sku) => set({ selectedSKU: sku }),
+
+    addToComparison: (sku) => {
+      const { comparedSKUs } = get()
+      if (comparedSKUs.length >= 3) return
+      if (comparedSKUs.some(s => s.name === sku.name)) return
+      set({ comparedSKUs: [...comparedSKUs, sku] })
+    },
+
+    removeFromComparison: (skuName) => {
+      set(s => ({ comparedSKUs: s.comparedSKUs.filter(s => s.name !== skuName) }))
+    },
+
+    clearComparison: () => set({ comparedSKUs: [] }),
 
     toggleTheme: () => {
       const next = get().theme === 'light' ? 'dark' : 'light'

@@ -21,6 +21,24 @@ export interface WolfAggregated {
   allWeeks: string[]   // sorted desc
 }
 
+/** Detect whether a weekly qty series has a seasonal pattern.
+ *  Splits into 4 equal quarters and checks if peak/trough ratio > 1.8. */
+function detectSeasonality(weeklyQty: number[]): { isSeasonal: boolean; seasonalityIndex: number } {
+  if (weeklyQty.length < 26) return { isSeasonal: false, seasonalityIndex: 1 }
+  const n = Math.min(weeklyQty.length, 52)
+  const weeks = weeklyQty.slice(0, n)
+  const q = Math.floor(n / 4)
+  const means = [0, 1, 2, 3].map(i => {
+    const chunk = weeks.slice(i * q, i === 3 ? n : (i + 1) * q)
+    return chunk.length > 0 ? chunk.reduce((s, v) => s + v, 0) / chunk.length : 0
+  })
+  const maxMean = Math.max(...means)
+  const minMean = Math.min(...means)
+  if (minMean <= 0) return { isSeasonal: false, seasonalityIndex: 1 }
+  const seasonalityIndex = Math.round((maxMean / minMean) * 10) / 10
+  return { isSeasonal: seasonalityIndex > 1.8, seasonalityIndex }
+}
+
 export function toRawSKUs(agg: WolfAggregated, periodWeeks: number): RawSKU[] {
   const keepWeeks = new Set(
     periodWeeks > 0 ? agg.allWeeks.slice(0, periodWeeks) : agg.allWeeks
@@ -54,6 +72,8 @@ export function toRawSKUs(agg: WolfAggregated, periodWeeks: number): RawSKU[] {
         }
       }
 
+      const { isSeasonal, seasonalityIndex } = detectSeasonality(weeklyQty)
+
       result.push({
         name: id,
         revenue: Math.round(totalRevenue),
@@ -64,6 +84,8 @@ export function toRawSKUs(agg: WolfAggregated, periodWeeks: number): RawSKU[] {
         companies: meta ? Array.from(meta.companies) : [],
         custTypes: meta ? Array.from(meta.custTypes) : [],
         revenueDetail,
+        isSeasonal,
+        seasonalityIndex,
       })
     }
   }

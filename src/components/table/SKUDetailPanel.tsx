@@ -1,11 +1,35 @@
 import { useStore } from '../../store/useStore'
 import { STRATEGY_MAP } from '../../lib/classify'
+import type { ClassifiedSKU } from '../../lib/types'
 import ReactECharts from 'echarts-for-react'
+
+const COMPARISON_ROWS: Array<{ label: string; render: (s: ClassifiedSKU) => React.ReactNode }> = [
+  { label: 'ABC',        render: s => s.abc },
+  { label: 'XYZ',        render: s => s.xyz },
+  { label: 'Strategy',   render: s => s.strategy },
+  { label: 'Revenue',    render: s => s.revenue.toLocaleString() },
+  { label: 'Avg Demand', render: s => `${s.avgDemand}/wk` },
+  { label: 'CoV',        render: s => `${s.cov}%` },
+  { label: 'Stock Wk',   render: s => `${s.recommendedStockWeeks} wk` },
+]
+
+const thStyle: React.CSSProperties = {
+  padding: '5px 8px', textAlign: 'left', fontSize: 10, color: 'var(--muted)',
+  fontWeight: 700, borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap',
+}
+const tdStyle: React.CSSProperties = {
+  padding: '5px 8px', borderBottom: '1px solid var(--border)', color: 'var(--text)', fontSize: 11,
+}
+const tdLabelStyle: React.CSSProperties = {
+  ...tdStyle, color: 'var(--muted)', fontWeight: 700, whiteSpace: 'nowrap',
+}
 
 export function SKUDetailPanel() {
   const sku = useStore(s => s.selectedSKU)
   const maxW = useStore(s => s.stockPolicy.maxStockWeeks)
   const setSelectedSKU = useStore(s => s.setSelectedSKU)
+  const comparedSKUs = useStore(s => s.comparedSKUs)
+  const removeFromComparison = useStore(s => s.removeFromComparison)
 
   if (!sku) return null
 
@@ -26,9 +50,11 @@ export function SKUDetailPanel() {
     grid: { top: 5, right: 5, bottom: 5, left: 5 },
   }
 
+  const panelWidth = comparedSKUs.length > 0 ? 640 : 400
+
   return (
     <div
-      style={{ position: 'fixed', right: 0, top: 0, bottom: 0, width: 400, background: 'var(--surface)', borderLeft: '1px solid var(--border)', zIndex: 100, overflowY: 'auto', display: 'flex', flexDirection: 'column' }}
+      style={{ position: 'fixed', right: 0, top: 0, bottom: 0, width: panelWidth, background: 'var(--surface)', borderLeft: '1px solid var(--border)', zIndex: 100, overflowY: 'auto', display: 'flex', flexDirection: 'column', transition: 'width 0.2s' }}
       onClick={e => e.stopPropagation()}
     >
       {/* Header */}
@@ -113,11 +139,66 @@ export function SKUDetailPanel() {
           </ul>
         </div>
 
+        {/* Seasonality */}
+        {sku.isSeasonal && (
+          <div style={{ background: '#06b6d412', border: '1px solid #06b6d433', borderRadius: 8, padding: 14 }}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: '#06b6d4', marginBottom: 6, textTransform: 'uppercase', letterSpacing: 1 }}>
+              Seasonal Pattern Detected
+            </div>
+            <div style={{ fontSize: 12, color: 'var(--text)', lineHeight: 1.6 }}>
+              Peak quarter demand is <b>{sku.seasonalityIndex}×</b> higher than trough quarter.
+              {sku.xyz === 'Z' && ' High CoV may reflect seasonality rather than true erratic demand — consider seasonal replenishment instead of MTO.'}
+            </div>
+          </div>
+        )}
+
         {/* Sparkline */}
         <div>
           <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 6 }}>Simulated 12-month demand</div>
           <ReactECharts option={sparkOption} style={{ height: 80 }} opts={{ renderer: 'canvas' }} />
         </div>
+
+        {/* SKU Comparison */}
+        {comparedSKUs.length > 0 && (
+          <div style={{ borderTop: '1px solid var(--border)', paddingTop: 14 }}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', marginBottom: 10, textTransform: 'uppercase', letterSpacing: 1 }}>
+              SKU Comparison
+            </div>
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                <thead>
+                  <tr style={{ background: 'var(--surface2)' }}>
+                    <th style={thStyle}>Metric</th>
+                    {comparedSKUs.map(s => (
+                      <th key={s.name} style={{ ...thStyle, maxWidth: 120 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
+                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text)', fontWeight: 700 }} title={s.name}>
+                            {s.name}
+                          </span>
+                          <button
+                            onClick={() => removeFromComparison(s.name)}
+                            style={{ background: 'transparent', border: 'none', color: 'var(--muted)', cursor: 'pointer', fontSize: 10, padding: 0, flexShrink: 0, fontFamily: 'inherit' }}>
+                            ✕
+                          </button>
+                        </div>
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {COMPARISON_ROWS.map(({ label, render }) => (
+                    <tr key={label}>
+                      <td style={tdLabelStyle}>{label}</td>
+                      {comparedSKUs.map(s => (
+                        <td key={s.name} style={tdStyle}>{render(s)}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   )

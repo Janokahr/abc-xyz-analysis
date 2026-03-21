@@ -10,6 +10,9 @@ export interface RawSKU {
   custTypes?: string[]
   // per "company|custType" revenue breakdown (from Sales rows, within selected period)
   revenueDetail?: Record<string, number>
+  // seasonality (only present when Wolf data with ≥26 weeks is loaded)
+  isSeasonal?: boolean
+  seasonalityIndex?: number  // max_quarter_mean / min_quarter_mean; 1.0 = flat
 }
 
 export type ABCClass = 'A' | 'B' | 'C'

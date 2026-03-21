@@ -7,14 +7,24 @@ import { AuthGuard } from './components/AuthGuard'
 import './index.css'
 import App from './App.tsx'
 
-const msalInstance = new PublicClientApplication(msalConfig)
+const DEV_BYPASS_AUTH = import.meta.env.DEV && !import.meta.env.VITE_AAD_CLIENT_ID
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <MsalProvider instance={msalInstance}>
-      <AuthGuard>
-        <App />
-      </AuthGuard>
-    </MsalProvider>
-  </StrictMode>,
-)
+if (DEV_BYPASS_AUTH) {
+  // No Azure AD config — render app directly without auth in dev
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  )
+} else {
+  const msalInstance = new PublicClientApplication(msalConfig)
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <MsalProvider instance={msalInstance}>
+        <AuthGuard>
+          <App />
+        </AuthGuard>
+      </MsalProvider>
+    </StrictMode>,
+  )
+}

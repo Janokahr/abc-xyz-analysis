@@ -10,9 +10,15 @@ import { ParetoChart } from '../charts/ParetoChart'
 import { StockCoverageChart } from '../charts/StockCoverageChart'
 import { SKUTable } from '../table/SKUTable'
 import { DemandPlanning } from '../DemandPlanning'
+import { AlertDashboard } from '../AlertDashboard'
+import { ActualsRetro } from '../ActualsRetro'
+import { WhatIfPanel } from '../WhatIfPanel'
+import { PLImpactView } from '../PLImpactView'
 import { ImportModal } from '../ImportModal'
 import { ThresholdControls } from '../ThresholdControls'
 import { SKUDetailPanel } from '../table/SKUDetailPanel'
+
+const DEV_BYPASS = import.meta.env.DEV && !import.meta.env.VITE_AAD_CLIENT_ID
 
 const TABS = [
   { id: 'matrix',   label: '⊞ Matrix' },
@@ -21,7 +27,29 @@ const TABS = [
   { id: 'coverage', label: '▬ Coverage' },
   { id: 'table',    label: '☰ Table' },
   { id: 'demand',   label: '📈 Demand Plan' },
+  { id: 'retro',    label: '📊 Actuals' },
+  { id: 'alerts',   label: '⚠ Alerts' },
+  { id: 'whatif',   label: '🔬 What-if' },
+  { id: 'pnl',      label: '💰 P&L Impact' },
 ] as const
+
+// Extracted so useMsal is only called inside MsalProvider
+function UserBar() {
+  const { instance } = useMsal()
+  const currentUser = useCurrentUser()
+  return (
+    <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 10 }}>
+      <span style={{ fontSize: 11, color: 'var(--muted)' }} title={currentUser.email}>
+        👤 {currentUser.name}
+      </span>
+      <button
+        onClick={() => instance.logoutRedirect({ postLogoutRedirectUri: window.location.href })}
+        style={{ fontSize: 11, border: '1px solid var(--border)', borderRadius: 5, padding: '3px 9px', background: 'transparent', color: 'var(--muted)', cursor: 'pointer', fontFamily: 'inherit' }}>
+        Sign out
+      </button>
+    </div>
+  )
+}
 
 export function AppShell() {
   const activeTab = useStore(s => s.activeTab)
@@ -32,8 +60,6 @@ export function AppShell() {
   const toggleTheme = useStore(s => s.toggleTheme)
   const [showImport, setShowImport] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(true)
-  const { instance } = useMsal()
-  const currentUser = useCurrentUser()
 
   const isDark = theme === 'dark'
   const sidebarText = isDark ? '#e2e8f0' : '#0f172a'
@@ -98,18 +124,10 @@ export function AppShell() {
           <span style={{ fontSize: 12, color: 'var(--muted)' }}>
             {TABS.find(t => t.id === activeTab)?.label}
           </span>
-          {/* User info + sign out */}
-          <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span style={{ fontSize: 11, color: 'var(--muted)' }} title={currentUser.email}>
-              👤 {currentUser.name}
-            </span>
-            <button
-              onClick={() => instance.logoutRedirect({ postLogoutRedirectUri: window.location.href })}
-              style={{ fontSize: 11, border: '1px solid var(--border)', borderRadius: 5, padding: '3px 9px', background: 'transparent', color: 'var(--muted)', cursor: 'pointer', fontFamily: 'inherit' }}
-            >
-              Sign out
-            </button>
-          </div>
+          {DEV_BYPASS
+            ? <span style={{ marginLeft: 'auto', fontSize: 10, color: '#d97706', padding: '2px 8px', borderRadius: 4, background: 'rgba(245,158,11,0.1)', border: '1px solid rgba(245,158,11,0.3)' }}>Dev mode</span>
+            : <UserBar />
+          }
         </div>
 
         <KPIStrip />
@@ -122,6 +140,10 @@ export function AppShell() {
           {activeTab === 'coverage' && <StockCoverageChart />}
           {activeTab === 'table'    && <SKUTable />}
           {activeTab === 'demand'   && <DemandPlanning />}
+          {activeTab === 'retro'    && <ActualsRetro />}
+          {activeTab === 'alerts'   && <AlertDashboard />}
+          {activeTab === 'whatif'   && <WhatIfPanel />}
+          {activeTab === 'pnl'      && <PLImpactView />}
         </div>
       </div>
 

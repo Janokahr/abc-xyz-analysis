@@ -19,6 +19,9 @@ export function SKUTable() {
   const filteredSKUs = useStore(s => s.filteredSKUs)
   const setSelectedSKU = useStore(s => s.setSelectedSKU)
   const maxW = useStore(s => s.stockPolicy.maxStockWeeks)
+  const comparedSKUs = useStore(s => s.comparedSKUs)
+  const addToComparison = useStore(s => s.addToComparison)
+  const clearComparison = useStore(s => s.clearComparison)
 
   const [sorting, setSorting] = useState<SortingState>([{ id: 'revenue', desc: true }])
   const [globalFilter, setGlobalFilter] = useState('')
@@ -28,7 +31,47 @@ export function SKUTable() {
   const data = useMemo(() => capOnly ? filteredSKUs.filter(s => s.stockCapBreached) : filteredSKUs, [filteredSKUs, capOnly])
 
   const columns = useMemo(() => [
-    col.accessor('name', { header: 'SKU', size: 130, cell: i => <span style={{ fontWeight: 600, color: 'var(--text)' }}>{i.getValue()}</span> }),
+    col.display({
+      id: 'compare',
+      header: '',
+      size: 40,
+      cell: ({ row }) => {
+        const sku = row.original
+        const isCompared = comparedSKUs.some(s => s.name === sku.name)
+        const isFull = comparedSKUs.length >= 3
+        const canAdd = !isCompared && !isFull
+        return (
+          <button
+            onClick={e => { e.stopPropagation(); addToComparison(sku) }}
+            disabled={!canAdd && !isCompared}
+            title={isCompared ? 'In comparison' : isFull ? 'Comparison full (max 3)' : 'Add to comparison'}
+            style={{
+              padding: '2px 6px', borderRadius: 4, fontSize: 10, fontFamily: 'inherit',
+              border: `1px solid ${isCompared ? '#6366f1' : 'var(--border)'}`,
+              background: isCompared ? '#6366f122' : 'transparent',
+              color: isCompared ? '#818cf8' : 'var(--muted)',
+              cursor: canAdd ? 'pointer' : 'default',
+              opacity: !canAdd && !isCompared ? 0.4 : 1,
+            }}>
+            {isCompared ? '✓' : '+'}
+          </button>
+        )
+      },
+    }),
+    col.accessor('name', { header: 'SKU', size: 160, cell: i => {
+      const s = i.row.original
+      return (
+        <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+          <span style={{ fontWeight: 600, color: 'var(--text)' }}>{i.getValue()}</span>
+          {s.isSeasonal && (
+            <span title={`Seasonal pattern (index ${s.seasonalityIndex}×)`}
+              style={{ fontSize: 9, padding: '1px 5px', borderRadius: 3, background: '#06b6d422', color: '#06b6d4', fontWeight: 700, whiteSpace: 'nowrap' }}>
+              ~seasonal
+            </span>
+          )}
+        </span>
+      )
+    }}),
     col.accessor('abc', { header: 'ABC', size: 55, cell: i => {
       const c = { A: '#f59e0b', B: '#6366f1', C: '#64748b' }[i.getValue()] ?? '#64748b'
       return <span style={{ padding: '2px 8px', borderRadius: 4, fontSize: 11, fontWeight: 700, background: c + '22', color: c }}>{i.getValue()}</span>
@@ -68,7 +111,7 @@ export function SKUTable() {
     }}),
     col.accessor('safetyStockUnits', { header: 'Safety Units', size: 90, cell: i => i.getValue().toLocaleString() }),
     col.accessor('cumRevenuePct', { header: 'Cum Rev%', size: 80, cell: i => `${(i.getValue() * 100).toFixed(1)}%` }),
-  ], [maxW])
+  ], [maxW, comparedSKUs, addToComparison])
 
   const table = useReactTable({
     data,
@@ -113,6 +156,15 @@ export function SKUTable() {
           style={{ marginLeft: 'auto', padding: '7px 14px', borderRadius: 7, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--muted)', fontSize: 11, cursor: 'pointer', fontFamily: 'inherit' }}>
           ⬇ Export CSV
         </button>
+        {comparedSKUs.length > 0 && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: 6, background: '#6366f122', border: '1px solid #6366f144', fontSize: 11 }}>
+            <span style={{ color: '#818cf8', fontWeight: 700 }}>{comparedSKUs.length}/3 comparing</span>
+            <button onClick={clearComparison}
+              style={{ background: 'transparent', border: 'none', color: 'var(--muted)', cursor: 'pointer', fontSize: 11, padding: 0, fontFamily: 'inherit' }}>
+              Clear
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Table */}
